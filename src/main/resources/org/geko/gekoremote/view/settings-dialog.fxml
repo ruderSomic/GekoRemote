@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="org.geko.gekoremote.controller.SettingsController"
+            prefWidth="540.0" prefHeight="450.0">
+
+    <center>
+        <VBox spacing="14.0">
+            <padding>
+                <Insets top="18.0" right="20.0" bottom="18.0" left="20.0"/>
+            </padding>
+            <children>
+                <Label text="Configuración de clientes y monitoreo" styleClass="title-3"/>
+
+                <CheckBox fx:id="pingBeforeConnectCheck"
+                          text="Verificar ping y puerto TCP antes de conectar (ej. puerto 3389 para RDP)"/>
+
+                <VBox spacing="4.0">
+                    <children>
+                        <Label text="Cliente SSH (ej. ssh.exe)" styleClass="text-small"/>
+                        <TextField fx:id="sshCommandField" promptText="ssh.exe"/>
+                    </children>
+                </VBox>
+
+                <VBox spacing="4.0">
+                    <children>
+                        <Label text="Ejecutable de PuTTY" styleClass="text-small"/>
+                        <HBox spacing="8.0">
+                            <children>
+                                <TextField fx:id="puttyPathField" promptText="putty.exe" HBox.hgrow="ALWAYS"/>
+                                <Button text="Examinar..." onAction="#onBrowsePutty"/>
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <VBox spacing="4.0">
+                    <children>
+                        <Label text="Visor VNC (RealVNC / TightVNC / UltraVNC)" styleClass="text-small"/>
+                        <HBox spacing="8.0">
+                            <children>
+                                <TextField fx:id="vncPathField" promptText="vncviewer.exe" HBox.hgrow="ALWAYS"/>
+                                <Button text="Examinar..." onAction="#onBrowseVnc"/>
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <VBox spacing="4.0">
+                    <children>
+                        <Label text="SQL Server Management Studio (ssms.exe)" styleClass="text-small"/>
+                        <HBox spacing="8.0">
+                            <children>
+                                <TextField fx:id="ssmsPathField" promptText="ssms.exe" HBox.hgrow="ALWAYS"/>
+                                <Button text="Examinar..." onAction="#onBrowseSsms"/>
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+            </children>
+        </VBox>
+    </center>
+
+    <bottom>
+        <HBox alignment="CENTER_RIGHT" spacing="10.0" styleClass="status-bar">
+            <padding>
+                <Insets top="12.0" right="20.0" bottom="12.0" left="20.0"/>
+            </padding>
+            <children>
+                <Region HBox.hgrow="ALWAYS"/>
+                <Button text="Cancelar" onAction="#onCancel"/>
+                <Button fx:id="saveButton" text="Guardar" onAction="#onSave" defaultButton="true"/>
+            </children>
+        </HBox>
+    </bottom>
+
+</BorderPane>
