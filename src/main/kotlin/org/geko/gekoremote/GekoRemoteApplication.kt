@@ -18,6 +18,7 @@ import org.geko.gekoremote.service.ImportService
 import org.geko.gekoremote.service.LaunchService
 import org.geko.gekoremote.service.PingService
 import org.geko.gekoremote.service.RdpFileService
+import org.geko.gekoremote.service.RdpHostManager
 import org.geko.gekoremote.util.AppIcons
 
 /**
@@ -49,6 +50,7 @@ class GekoRemoteApplication : Application() {
         val importService = ImportService(connectionService, rdpFileService)
         val exportService = ExportService(databaseManager)
         val pingService = PingService(rdpFileService)
+        val rdpHostManager = RdpHostManager(rdpFileService = rdpFileService)
 
         val loader = FXMLLoader(
             GekoRemoteApplication::class.java.getResource("/org/geko/gekoremote/view/main-view.fxml")
@@ -61,6 +63,7 @@ class GekoRemoteApplication : Application() {
             importService = importService,
             exportService = exportService,
             pingService = pingService,
+            rdpHostManager = rdpHostManager,
             settingsRepository = settingsRepository,
             initialSettings = initialSettings
         )
@@ -73,6 +76,7 @@ class GekoRemoteApplication : Application() {
         stage.title = "GekoRemote - Administrador de Conexiones Remotas"
         stage.minWidth = 960.0
         stage.minHeight = 600.0
+        stage.setOnCloseRequest { controller.shutdownAllSessions() }
         stage.scene = scene
         stage.show()
     }

@@ -10,6 +10,8 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SeparatorMenuItem?>
 <?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.Tab?>
+<?import javafx.scene.control.TabPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
 <?import javafx.scene.control.TextField?>
@@ -95,9 +97,13 @@
         </HBox>
     </top>
 
-    <!-- Área principal de 3 zonas -->
+    <!-- Área principal con pestañas: Conexiones + sesiones RDP embebidas -->
     <center>
-        <SplitPane dividerPositions="0.18, 0.72">
+        <TabPane fx:id="mainTabPane" tabClosingPolicy="SELECTED_TAB">
+            <tabs>
+                <Tab fx:id="connectionsTab" text="Conexiones" closable="false">
+                    <content>
+                        <SplitPane dividerPositions="0.18, 0.72">
             <items>
                 <!-- Barra lateral de filtros / clientes -->
                 <VBox spacing="8.0" styleClass="sidebar-pane" minWidth="190.0" prefWidth="220.0">
@@ -322,6 +328,10 @@
                 </ScrollPane>
             </items>
         </SplitPane>
+                    </content>
+                </Tab>
+            </tabs>
+        </TabPane>
     </center>
 
     <!-- Barra de estado -->

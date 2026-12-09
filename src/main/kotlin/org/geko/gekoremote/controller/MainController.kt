@@ -22,6 +22,8 @@ import javafx.scene.control.ListView
 import javafx.scene.control.MenuButton
 import javafx.scene.control.MenuItem
 import javafx.scene.control.SeparatorMenuItem
+import javafx.scene.control.Tab
+import javafx.scene.control.TabPane
 import javafx.scene.control.TableColumn
 import javafx.scene.control.TableRow
 import javafx.scene.control.TableView
@@ -48,6 +50,7 @@ import org.geko.gekoremote.service.LaunchService
 import org.geko.gekoremote.service.PingResult
 import org.geko.gekoremote.service.PingService
 import org.geko.gekoremote.service.RdpFileService
+import org.geko.gekoremote.service.RdpHostManager
 import org.geko.gekoremote.util.AppIcons
 import org.geko.gekoremote.util.FormatUtils
 import java.time.LocalDateTime
@@ -65,6 +68,9 @@ class MainController {
     @FXML private lateinit var toolsMenuButton: MenuButton
     @FXML private lateinit var themeToggleButton: ToggleButton
     @FXML private lateinit var newConnectionButton: Button
+
+    @FXML private lateinit var mainTabPane: TabPane
+    @FXML private lateinit var connectionsTab: Tab
 
     @FXML private lateinit var sidebarListView: ListView<SidebarFilter>
     @FXML private lateinit var sectionTitleLabel: Label
@@ -113,6 +119,7 @@ class MainController {
     private lateinit var importService: ImportService
     private lateinit var exportService: ExportService
     private lateinit var pingService: PingService
+    private var rdpHostManager: RdpHostManager = RdpHostManager()
     private var settingsRepository: SettingsRepository? = null
     private var currentSettings: AppSettings = AppSettings()
 
@@ -120,6 +127,7 @@ class MainController {
     private val visibleConnections = FXCollections.observableArrayList<Connection>()
     private val pingResults = ConcurrentHashMap<Long, PingResult>()
     private val probingIds = ConcurrentHashMap.newKeySet<Long>()
+    private val activeRdpTabs = ConcurrentHashMap<Long, EmbeddedRdpTab>()
     private val networkExecutor = Executors.newFixedThreadPool(4) { runnable ->
         Thread(runnable, "gekoremote-net-probe").apply { isDaemon = true }
     }
@@ -168,6 +176,7 @@ class MainController {
         importService: ImportService,
         exportService: ExportService,
         pingService: PingService = PingService(),
+        rdpHostManager: RdpHostManager = RdpHostManager(),
         settingsRepository: SettingsRepository? = null,
         initialSettings: AppSettings = AppSettings()
     ) {
@@ -176,11 +185,17 @@ class MainController {
         this.importService = importService
         this.exportService = exportService
         this.pingService = pingService
+        this.rdpHostManager = rdpHostManager
         this.settingsRepository = settingsRepository
         this.currentSettings = initialSettings
 
         syncThemeToggleUI()
         reloadConnections()
+    }
+
+    fun shutdownAllSessions() {
+        activeRdpTabs.values.toList().forEach { it.dispose() }
+        activeRdpTabs.clear()
     }
 
     private fun applyAtlantaFxClasses() {
@@ -269,6 +284,9 @@ class MainController {
         val connectItem = MenuItem("Conectar").apply {
             setOnAction { row.item?.let { launchConnection(it) } }
         }
+        val connectExternalItem = MenuItem("Abrir en ventana externa (mstsc)").apply {
+            setOnAction { row.item?.let { launchExternal(it) } }
+        }
         val pingItem = MenuItem("Probar Ping / Puerto").apply {
             setOnAction { row.item?.let { probeConnectionAsync(it) } }
         }
@@ -293,6 +311,7 @@ class MainController {
 
         return ContextMenu(
             connectItem,
+            connectExternalItem,
             pingItem,
             editItem,
             favoriteItem,
@@ -310,6 +329,9 @@ class MainController {
             val hasText = !newValue.isNullOrBlank()
             clearSearchButton.isVisible = hasText
             clearSearchButton.isManaged = hasText
+            if (hasText && mainTabPane.selectionModel.selectedItem != connectionsTab) {
+                mainTabPane.selectionModel.select(connectionsTab)
+            }
             applyFilters()
         }
     }
@@ -867,6 +889,65 @@ class MainController {
     }
 
     private fun executeLaunch(connection: Connection) {
+        if (connection.tipo == ConnectionType.RDP && rdpHostManager.isEmbeddedSupported()) {
+            openEmbeddedRdpTab(connection)
+            return
+        }
+        launchExternal(connection)
+    }
+
+    private fun openEmbeddedRdpTab(connection: Connection) {
+        if (connection.id > 0L) {
+            val existing = activeRdpTabs[connection.id]
+            if (existing != null && mainTabPane.tabs.contains(existing.tab)) {
+                mainTabPane.selectionModel.select(existing.tab)
+                setStatus("Mostrando pestaña activa de '${connection.nombre}'.")
+                return
+            }
+        }
+
+        val prepared = connectionService.ensureManagedRdpFile(connection)
+        val target = rdpHostManager.resolveTarget(prepared).getOrElse { err ->
+            setStatus(err.message ?: "No se pudo preparar la sesión RDP.")
+            Alert(Alert.AlertType.WARNING).apply {
+                title = "No se pudo abrir la conexión"
+                headerText = connection.nombre
+                contentText = err.message
+                initOwner(connectionsTable.scene.window)
+            }.showAndWait()
+            return
+        }
+
+        val stage = connectionsTable.scene.window as? Stage ?: run {
+            launchExternal(prepared)
+            return
+        }
+
+        val rdpTab = EmbeddedRdpTab(
+            connection = prepared,
+            target = target,
+            rdpHostManager = rdpHostManager,
+            onStatusMessage = { msg -> setStatus(msg) },
+            onOpenExternal = { conn -> launchExternal(conn) },
+            onClosed = { closedTab ->
+                activeRdpTabs.remove(closedTab.connection.id, closedTab)
+                mainTabPane.tabs.remove(closedTab.tab)
+            }
+        )
+
+        if (prepared.id > 0L) {
+            activeRdpTabs[prepared.id] = rdpTab
+            connectionService.recordLaunch(prepared.id)
+            reloadConnections(prepared.id)
+        }
+
+        mainTabPane.tabs.add(rdpTab.tab)
+        mainTabPane.selectionModel.select(rdpTab.tab)
+        rdpTab.start(stage)
+        setStatus("Abriendo '${prepared.nombre}' en pestaña (${target.server}:${target.port})...")
+    }
+
+    private fun launchExternal(connection: Connection) {
         when (val result = launchService.launch(connection)) {
             is LaunchResult.Success -> {
                 reloadConnections(connection.id)

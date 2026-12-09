@@ -25,11 +25,13 @@ UI (JavaFX + FXML + AtlantaFX)
 Controladores (MVC)
     ├── MainController
     ├── ConnectionFormController
-    └── SettingsController
+    ├── SettingsController
+    └── EmbeddedRdpTab (pestañas RDP embebidas vía GekoRdpHost.exe)
     │
 Servicios
     ├── ConnectionService (CRUD, validaciones, búsqueda en tiempo real)
-    ├── LaunchService (RDP, SSH, PuTTY, VNC, SQL Server, UNC, URL Admin)
+    ├── LaunchService (RDP externo, SSH, PuTTY, VNC, SQL Server, UNC, URL Admin)
+    ├── RdpHostManager (extracción/resolución de host nativo MsTscAx)
     ├── RdpFileService (importación/generación de .rdp en ConexionRemota)
     ├── ImportService (importación masiva de archivos y carpetas .rdp)
     ├── ExportService (exportación JSON y respaldo consistente SQLite)
@@ -91,6 +93,9 @@ Ubicación por defecto: `%USERPROFILE%\.gekoremote\gekoremote.db`
 -   **Exportación y respaldo** desde **Herramientas**:
     -   Exportar a **JSON** (con opción recomendada de omitir contraseñas o incluirlas).
     -   Respaldar base **SQLite (`.db`)** mediante `VACUUM INTO`.
+-   **Sesiones RDP embebidas en pestañas (`TabPane`):**
+    -   Al conectar una sesión **RDP**, se abre dentro de una pestaña de la misma ventana usando `GekoRdpHost.exe` (`MsTscAx` nativo de Windows acoplado vía JNA `Win32WindowHelper`), con barra de acciones (`Reconectar`, `Capturar` PNG en `Documentos\ConexionRemota\Capturas`, `Ventana externa`) y escalado `SmartSizing`.
+    -   Mantiene la opción **Abrir en ventana externa (`mstsc`)** en el menú contextual.
 -   **Integraciones de apertura (`LaunchService`)**:
     -   `RDP` (`mstsc.exe`), `SSH` (`ssh.exe` en consola), `PuTTY` (`putty.exe`), `VNC` (`vncviewer.exe`), `SQL Server` (`ssms.exe`), `Carpetas compartidas` (`explorer.exe \\host\recurso`) y `URLs de administración` (navegador predeterminado).
     -   Rutas de clientes externos configurables en **Herramientas → Configuración de clientes...**.
@@ -139,14 +144,17 @@ src/
  │    │         │    ├── ImportService.kt
  │    │         │    ├── LaunchService.kt
  │    │         │    ├── PingService.kt
- │    │         │    └── RdpFileService.kt
+ │    │         │    ├── RdpFileService.kt
+ │    │         │    └── RdpHostManager.kt
  │    │         ├── controller/
  │    │         │    ├── ConnectionFormController.kt
+ │    │         │    ├── EmbeddedRdpTab.kt
  │    │         │    ├── MainController.kt
  │    │         │    └── SettingsController.kt
  │    │         ├── util/
  │    │         │    ├── AppIcons.kt
- │    │         │    └── FormatUtils.kt
+ │    │         │    ├── FormatUtils.kt
+ │    │         │    └── Win32WindowHelper.kt
  │    │         ├── GekoRemoteApplication.kt
  │    │         └── Main.kt
  │    └── resources/org/geko/gekoremote/
@@ -155,6 +163,8 @@ src/
  │         │    ├── app-icon.png
  │         │    ├── app-icon-32.png
  │         │    └── app-icon-64.png
+ │         ├── native/
+ │         │    └── GekoRdpHost.exe
  │         └── view/
  │              ├── app.css
  │              ├── connection-form.fxml
@@ -166,13 +176,14 @@ src/
       ├── service/LaunchServiceTest.kt
       ├── service/Phase2And3ServicesTest.kt
       ├── service/RdpFileServiceTest.kt
+      ├── service/RdpHostManagerTest.kt
       └── UiSmokeTest.kt
 ```
 
 ## Ejecución y pruebas
 
 ``` powershell
-# Ejecutar pruebas unitarias y de humo UI (18 pruebas)
+# Ejecutar pruebas unitarias y de humo UI (20 pruebas)
 .\mvnw.cmd -o clean test
 
 # Ejecutar la aplicación de escritorio
@@ -221,4 +232,6 @@ src/
     -   Historial reciente, importación masiva de carpetas/archivos `.rdp` (`ImportService`) y exportación JSON / respaldo SQLite (`ExportService`).
     -   Integraciones para `SSH`, `PuTTY`, `VNC`, `SQL Server`, `Carpetas compartidas` y `URLs de administración` (`LaunchService`), más diálogo de configuración persistida (`SettingsRepository` / `SettingsController`).
     -   Monitoreo asíncrono de ping y puertos TCP con verificación previa opcional al conectar (`PingService`).
-    -   18 pruebas automatizadas pasando (`18/18`) tras compilación limpia.
+-   **2026-12-07 — RDP embebido en pestañas:**
+    -   Implementación de sesiones **RDP embebidas en pestañas** (`TabPane`) mediante `native/GekoRdpHost/Program.cs` (`GekoRdpHost.exe` con `MsTscAx` nativo compilado con `.NET Framework csc.exe`) + `Win32WindowHelper` (`JNA`) + `RdpHostManager` + `EmbeddedRdpTab` (con captura de pantalla a PNG, reconexión y paso a ventana externa).
+    -   20 pruebas automatizadas pasando (`20/20`) tras compilación limpia.
